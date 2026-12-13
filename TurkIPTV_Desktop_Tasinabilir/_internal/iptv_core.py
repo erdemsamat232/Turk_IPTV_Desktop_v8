@@ -19,7 +19,7 @@ import urllib.request
 from datetime import datetime
 
 APP_NAME = "TurkIPDesktop"
-APP_VERSION = "2.1"
+APP_VERSION = "2.2"
 MAX_DOWNLOAD = 25 * 1024 * 1024
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 GITHUB_PLAYLIST_URL = "https://raw.githubusercontent.com/erdemsamat232/Turk_IPTV_Desktop_v8/master/public/tr.m3u"
@@ -38,23 +38,10 @@ VOLATILE_PARAMS = {
 # --------------------------------------------------------------------------
 def get_resource_path(relative_path):
     try:
-        exe_dir = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__))
-        path1 = os.path.join(exe_dir, relative_path)
-        if os.path.exists(path1):
-            return path1
-        path2 = os.path.join(exe_dir, "_internal", relative_path)
-        if os.path.exists(path2):
-            return path2
-    except Exception:
-        pass
-    try:
         base_path = sys._MEIPASS  # PyInstaller
-        path3 = os.path.join(base_path, relative_path)
-        if os.path.exists(path3):
-            return path3
     except Exception:
-        pass
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), relative_path)
+        base_path = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base_path, relative_path)
 
 
 def get_data_dir():
@@ -391,40 +378,6 @@ DEFAULT_PLAYLIST_VERSION = 4                 # değiştirirsen bu sayıyı artı
 # --------------------------------------------------------------------------
 # Kalıcı kütüphane
 # --------------------------------------------------------------------------
-EMBEDDED_DEFAULT_M3U = """#EXTM3U
-#EXTINF:-1 tvg-id="TRT1.tr" tvg-logo="https://imgur.com" group-title="Ulusal",TRT 1
-https://tv-trt1.live.trt.com.tr/master.m3u8
-#EXTINF:-1 tvg-id="TRTHaber.tr" tvg-logo="https://imgur.com" group-title="Haber",TRT Haber
-https://tv-trthaber.live.trt.com.tr/master.m3u8
-#EXTINF:-1 tvg-id="TRTSpor.tr" tvg-logo="https://imgur.com" group-title="Spor",TRT Spor
-https://tv-trtspor1.live.trt.com.tr/master.m3u8
-#EXTINF:-1 tvg-id="TRTBelgesel.tr" tvg-logo="https://imgur.com" group-title="Belgesel",TRT Belgesel
-https://tv-trtbelgesel.live.trt.com.tr/master.m3u8
-#EXTINF:-1 tvg-id="ATV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",ATV
-https://trkvz-live.ercdn.net/atvhd/atvhd.m3u8
-#EXTINF:-1 tvg-id="AHaber.tr" tvg-logo="https://imgur.com" group-title="Haber",A Haber
-https://trkvz-live.ercdn.net/ahaberhd/ahaberhd.m3u8
-#EXTINF:-1 tvg-id="ASpor.tr" tvg-logo="https://imgur.com" group-title="Spor",A Spor
-https://trkvz-live.ercdn.net/asporhd/asporhd.m3u8
-#EXTINF:-1 tvg-id="KanalD.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Kanal D
-https://demiroren-live.daioncdn.net/kanald/kanald.m3u8
-#EXTINF:-1 tvg-id="CNNTurk.tr" tvg-logo="https://imgur.com" group-title="Haber",CNN Türk
-https://demiroren-live.daioncdn.net/cnnturk/cnnturk.m3u8
-#EXTINF:-1 tvg-id="ShowTV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Show TV
-https://ciner-live.daioncdn.net/showtv/showtv.m3u8
-#EXTINF:-1 tvg-id="HaberturkTV.tr" tvg-logo="https://imgur.com" group-title="Haber",Habertürk TV
-https://ciner-live.daioncdn.net/haberturktv/haberturktv.m3u8
-#EXTINF:-1 tvg-id="StarTV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Star TV
-https://dogus-live.daioncdn.net/startv/startv.m3u8
-#EXTINF:-1 tvg-id="TV8.tr" tvg-logo="https://imgur.com" group-title="Ulusal",TV8
-https://tv8-live.daioncdn.net/tv8/tv8.m3u8
-#EXTINF:-1 tvg-id="PowerTurk.tr" tvg-logo="https://imgur.com" group-title="Radyolar",PowerTürk FM
-https://powerturk.listenpowerapp.com/powerturk/mpeg/icecast.audio
-#EXTINF:-1 tvg-id="KralPop.tr" tvg-logo="https://imgur.com" group-title="Radyolar",Kral Pop Radyo
-https://radyo.kralmuzik.com.tr/kralpop
-"""
-
-
 class Library:
     def __init__(self, data_dir, seed_default=True):
         self.dir = data_dir
@@ -490,31 +443,26 @@ class Library:
         self.settings["builtin_removed"] = True
 
     def _seed_default_playlist(self):
-        if not self._seed_default:
+        """Uygulama içi tüm listeleri (Kanallar sayfası + Listelerim) bir kez sıfırlar. Silmeden önce eski
+        kütüphaneyi library.json.yedek-<zaman> olarak saklar. Uygulamayla gelen bir liste dosyası
+        (default_playlist.m3u) varsa onu Kanallar'a yükler; yoksa uygulama tamamen boş açılır."""
+        if not self._seed_default or self.settings.get("default_playlist_version") == DEFAULT_PLAYLIST_VERSION:
             return
-        total_channels = sum(len(l.get("channels", {})) for l in self.lists)
-        if total_channels > 0:
-            return
+        if os.path.exists(self.lib_path):               # kayıtlı bir kütüphane varsa önce yedekle
+            try:
+                shutil.copy2(self.lib_path, f"{self.lib_path}.yedek-{int(time.time())}")
+            except OSError:
+                pass
         items = []
         try:
-            path = get_resource_path(DEFAULT_PLAYLIST)
-            if os.path.exists(path):
-                with open(path, "rb") as f:
-                    items = parse_m3u(decode_bytes(f.read()))
+            with open(get_resource_path(DEFAULT_PLAYLIST), "rb") as f:
+                items = parse_m3u(decode_bytes(f.read()))
         except OSError:
             pass
-        if not items:
-            items = parse_m3u(EMBEDDED_DEFAULT_M3U)
-        if items:
-            store = {}
-            merge_channels(store, items)
-            self.lists = [l for l in self.lists if l.get("id") != "l_default"]
-            self.lists.insert(0, {
-                "id": "l_default", "name": "Türkiye Kanalları (Varsayılan)",
-                "kind": "file", "origin": DEFAULT_PLAYLIST,
-                "updated": datetime.now().isoformat(timespec="seconds"), "channels": store,
-            })
-            self.settings["default_playlist_version"] = DEFAULT_PLAYLIST_VERSION
+        self.system.clear()
+        self.lists.clear()
+        merge_channels(self.system, items)
+        self.settings["default_playlist_version"] = DEFAULT_PLAYLIST_VERSION
 
     def _dedupe_names_once(self):
         """Mevcut listelerdeki aynı ad / farklı grup tekrarlarını bir kez temizler."""

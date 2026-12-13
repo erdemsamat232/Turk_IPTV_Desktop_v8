@@ -1,0 +1,31 @@
+﻿#EXTM3U
+#EXTINF:-1 tvg-id="TRT1.tr" tvg-logo="https://imgur.com" group-title="Ulusal",TRT 1
+https://tv-trt1.live.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-id="TRTHaber.tr" tvg-logo="https://imgur.com" group-title="Haber",TRT Haber
+https://tv-trthaber.live.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-id="TRTSpor.tr" tvg-logo="https://imgur.com" group-title="Spor",TRT Spor
+https://tv-trtspor1.live.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-id="TRTBelgesel.tr" tvg-logo="https://imgur.com" group-title="Belgesel",TRT Belgesel
+https://tv-trtbelgesel.live.trt.com.tr/master.m3u8
+#EXTINF:-1 tvg-id="ATV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",ATV
+https://trkvz-live.ercdn.net/atvhd/atvhd.m3u8
+#EXTINF:-1 tvg-id="AHaber.tr" tvg-logo="https://imgur.com" group-title="Haber",A Haber
+https://trkvz-live.ercdn.net/ahaberhd/ahaberhd.m3u8
+#EXTINF:-1 tvg-id="ASpor.tr" tvg-logo="https://imgur.com" group-title="Spor",A Spor
+https://trkvz-live.ercdn.net/asporhd/asporhd.m3u8
+#EXTINF:-1 tvg-id="KanalD.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Kanal D
+https://demiroren-live.daioncdn.net/kanald/kanald.m3u8
+#EXTINF:-1 tvg-id="CNNTurk.tr" tvg-logo="https://imgur.com" group-title="Haber",CNN Türk
+https://demiroren-live.daioncdn.net/cnnturk/cnnturk.m3u8
+#EXTINF:-1 tvg-id="ShowTV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Show TV
+https://ciner-live.daioncdn.net/showtv/showtv.m3u8
+#EXTINF:-1 tvg-id="HaberturkTV.tr" tvg-logo="https://imgur.com" group-title="Haber",Habertürk TV
+https://ciner-live.daioncdn.net/haberturktv/haberturktv.m3u8
+#EXTINF:-1 tvg-id="StarTV.tr" tvg-logo="https://imgur.com" group-title="Ulusal",Star TV
+https://dogus-live.daioncdn.net/startv/startv.m3u8
+#EXTINF:-1 tvg-id="TV8.tr" tvg-logo="https://imgur.com" group-title="Ulusal",TV8
+https://tv8-live.daioncdn.net/tv8/tv8.m3u8
+#EXTINF:-1 tvg-id="PowerTurk.tr" tvg-logo="https://imgur.com" group-title="Radyolar",PowerTürk FM
+https://powerturk.listenpowerapp.com/powerturk/mpeg/icecast.audio
+#EXTINF:-1 tvg-id="KralPop.tr" tvg-logo="https://imgur.com" group-title="Radyolar",Kral Pop Radyo
+https://radyo.kralmuzik.com.tr/kralpop

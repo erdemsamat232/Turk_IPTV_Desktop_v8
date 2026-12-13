@@ -1,0 +1,1155 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türk IPTV Desktop</title>
+<link rel="icon" href="icon.jpg">
+<script src="vendor/hls.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f15; --panel: #181824; --panel2: #13131d; --card: #1b1b28; --line: #2a2a3d;
+    --accent: #a855f7; --accent2: #9333ea; --text: #fff; --muted: #9a9ab0; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  input, textarea { user-select: text; -webkit-user-select: text; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text);
+         overflow: hidden; display: flex; flex-direction: column; }
+  button { font-family: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Açılış ---------- */
+  #splash { position: fixed; inset: 0; background: #000; z-index: 1000; transition: opacity .6s; }
+  #splash video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #splash .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,0) 45%); }
+  #splash .caption { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; animation: rise 1.2s ease both .4s; }
+  #splash .t { font-size: 40px; font-weight: 700; letter-spacing: .5px; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+  #splash .s { margin-top: 6px; font-size: 16px; color: #ddd; }
+  #skipBtn { position: absolute; right: 24px; bottom: 24px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35);
+             padding: 8px 18px; border-radius: 999px; font-size: 14px; cursor: pointer; backdrop-filter: blur(6px); }
+  #skipBtn:hover { background: var(--accent); border-color: var(--accent); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Üst bar ---------- */
+  header { background: var(--panel); padding: 10px 24px; display: flex; align-items: center; gap: 24px; border-bottom: 1px solid var(--line); }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .logo img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+  nav { display: flex; gap: 6px; flex: 1; }
+  .nav-tab { background: transparent; border: 0; padding: 9px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; color: var(--muted); }
+  .nav-tab:hover { color: #fff; background: #222233; }
+  .nav-tab.active { color: #fff; background: var(--accent); font-weight: 600; }
+  .btn { background: #2a2a3d; border: 0; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: background .15s; }
+  .btn:hover { background: var(--accent); }
+  .btn.primary { background: var(--accent); } .btn.primary:hover { background: var(--accent2); }
+  .btn.danger:hover { background: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  /* ---------- Sayfalar ---------- */
+  .page { flex: 1; display: none; min-height: 0; }
+  .page.active { display: flex; flex-direction: column; }
+  .categories { display: flex; gap: 10px; padding: 12px 24px; background: var(--panel2); border-bottom: 1px solid #222233; overflow-x: auto; flex-shrink: 0; }
+  .categories:empty { display: none; }
+  .chip { padding: 6px 14px; background: #222233; border: 0; border-radius: 20px; font-size: 13px; cursor: pointer; opacity: .85; white-space: nowrap; }
+  .chip.active, .chip:hover { background: var(--accent); opacity: 1; font-weight: 600; }
+  .grid { flex: 1; padding: 16px 24px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-content: start; }
+  .card { background: var(--card); padding: 14px 16px; border-radius: 12px; border: 1px solid #2d2d42; cursor: pointer;
+          display: flex; justify-content: space-between; align-items: center; gap: 10px; transition: .15s; }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); background: #222235; }
+  .card .info { min-width: 0; }
+  .card h4 { font-size: 15px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .tail { display: flex; align-items: center; gap: 8px; color: var(--accent); flex-shrink: 0; }
+  .card .x { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: 6px; }
+  .card .x:hover { color: #fff; background: var(--danger); }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 20px; font-size: 14px; line-height: 1.7; }
+
+  /* Listelerim */
+  .lists-layout { flex: 1; display: flex; min-height: 0; }
+  aside.side { width: 300px; flex-shrink: 0; background: var(--panel2); border-right: 1px solid #222233; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .box h4 { font-size: 14px; color: var(--accent); }
+  .box input, .box textarea, .dlg input { width: 100%; background: #0f0f18; border: 1px solid var(--line); color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+  .box textarea { resize: vertical; min-height: 64px; }
+  .row { display: flex; gap: 8px; } .row .btn { flex: 1; padding: 8px 10px; font-size: 13px; }
+  .status { font-size: 12px; min-height: 16px; color: var(--accent); line-height: 1.4; word-break: break-word; }
+  .status.err { color: #ff6b6b; }
+  .list-item { background: var(--card); border: 1px solid #2d2d42; border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .list-item:hover { border-color: var(--accent); }
+  .list-item.active { border-color: var(--accent); background: #251a35; }
+  .list-item .meta { flex: 1; min-width: 0; }
+  .list-item .meta b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-item .meta span { font-size: 11px; color: var(--muted); }
+  .icon-btn { background: transparent; border: 0; cursor: pointer; font-size: 15px; padding: 4px 7px; border-radius: 6px; color: var(--muted); }
+  .icon-btn:hover { background: #2a2a3d; color: #fff; }
+  .icon-btn.confirm { background: var(--danger); color: #fff; font-size: 12px; }
+  .list-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  /* ---------- Diyaloglar ---------- */
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 300; display: flex; align-items: center; justify-content: center; }
+  .dlg { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: min(620px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 12px; }
+  .dlg h3 { font-size: 17px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { background: #222233; border: 0; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .tab.active { background: var(--accent); font-weight: 600; }
+  .scroll { overflow-y: auto; max-height: 300px; display: flex; flex-direction: column; gap: 6px; }
+  .lock-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #111119; padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+  .lock-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lock-row .btn { padding: 4px 10px; font-size: 12px; flex-shrink: 0; }
+  .lock-row .btn.on { background: var(--danger); }
+  .sub { background: #111119; padding: 14px; border-radius: 10px; }
+  .sub h4 { color: var(--accent); margin-bottom: 6px; font-size: 14px; }
+  .sub p { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* ---------- Oynatıcı ---------- */
+  #player { position: fixed; inset: 0; z-index: 500; background: #000; overflow: hidden; }
+  #player video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #radioBg { object-fit: cover; display: none; }
+  #player.radio #radioBg { display: block; }
+  #video { object-fit: fill; background: #000; }
+  #player.radio #video { background: transparent; }
+  #player:not(.controls-on) { cursor: none; }
+  #status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: none; text-shadow: 0 1px 8px #000; }
+  #status:empty { display: none; }
+  #status button { pointer-events: auto; }
+  .spinner { width: 46px; height: 46px; border: 4px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #controls { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #player.controls-on #controls { opacity: 1; }
+  #controls button { pointer-events: none; }
+  #player.controls-on #controls button { pointer-events: auto; }
+  #controls .top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 18px 22px 40px;
+                   background: linear-gradient(to bottom, rgba(0,0,0,.75), rgba(0,0,0,0)); }
+  #controls .ttl { min-width: 0; text-shadow: 0 1px 6px #000; }
+  #controls .ttl h3 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #controls .ttl span { font-size: 12px; color: #ccc; }
+  #controls .center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 36px; }
+  .ctl { width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(20,20,30,.55); backdrop-filter: blur(8px);
+         display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, transform .15s; }
+  .ctl:hover { background: var(--accent); transform: scale(1.08); }
+  .ctl.big { width: 76px; height: 76px; }
+  .ctl svg { width: 55%; height: 55%; fill: #fff; }
+  .ctl.back svg { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; width: 60%; height: 60%; }
+
+  #pinOverlay { position: absolute; inset: 0; background: rgba(0,0,0,.88); z-index: 5; display: flex; align-items: center; justify-content: center; cursor: default; }
+  .pin-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px 30px; text-align: center; width: 340px; }
+  .pin-box p { font-size: 13px; color: var(--muted); margin: 6px 0 14px; }
+  .pin-input { width: 100%; text-align: center; font-size: 26px; letter-spacing: 12px; padding: 10px; background: #0f0f18; border: 1px solid var(--line); color: #fff; border-radius: 10px; margin-bottom: 8px; }
+  #pinError { color: #ff6b6b; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+
+  .badge { font-size: 10px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; font-weight: 600; white-space: nowrap; }
+  .badge.dead { background: #3b1219; color: #ff8a8a; border: 1px solid #7f1d1d; }
+  .badge.healed { background: #12301f; color: #7ee2a8; border: 1px solid #166534; }
+  #listGrid { grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); }
+  .reorder { display: flex; align-items: center; gap: 3px; }
+  .reorder .mv { background: #2a2a3d; border: 0; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 10px; color: #ddd; }
+  .reorder .mv:hover { background: var(--accent); color: #fff; }
+  .reorder .pos { width: 50px; text-align: center; background: #0f0f18; border: 1px solid var(--line); color: #fff; border-radius: 6px; padding: 3px 2px; font-size: 12px; font-family: inherit; -moz-appearance: textfield; }
+  .reorder .pos::-webkit-outer-spin-button, .reorder .pos::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .reorder .tot { font-size: 11px; color: var(--muted); margin-right: 2px; }
+  .card.flash { animation: flash 1.3s ease; }
+  @keyframes flash { 0%, 60% { border-color: var(--accent); background: #2c1d44; } 100% { } }
+  .toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: var(--panel2); border-bottom: 1px solid #222233; flex-wrap: wrap; flex-shrink: 0; }
+  .toolbar b { font-size: 14px; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toolbar .btn { padding: 6px 14px; font-size: 13px; }
+  .progress { flex: 1; min-width: 160px; height: 6px; background: #222233; border-radius: 99px; overflow: hidden; }
+  .progress > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .tabs { flex-wrap: wrap; }
+  .tabbody { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; cursor: pointer; }
+  .chk input { width: auto; accent-color: var(--accent); }
+  .sub textarea { width: 100%; min-height: 70px; background: #0f0f18; border: 1px solid var(--line); color: #fff; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-family: inherit; margin-bottom: 8px; resize: vertical; }
+  .logbox { font-size: 12px; color: var(--muted); max-height: 130px; overflow-y: auto; margin-top: 8px; line-height: 1.55; }
+  .logbox .healed { color: #7ee2a8; } .logbox .failed { color: #ff8a8a; } .logbox .unknown { color: #facc15; }
+  .chips-inline { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .chips-inline span { background: #222233; border-radius: 999px; padding: 3px 10px; font-size: 11px; color: #ddd; }
+  #controls .top .ctl.small { margin-left: auto; width: 44px; height: 44px; font-size: 19px; }
+  .ctl.on { background: var(--accent); }
+  #toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); background: rgba(20,20,30,.92); border: 1px solid var(--accent); padding: 10px 20px; border-radius: 999px; font-size: 14px; z-index: 900; max-width: 80vw; text-align: center; }
+
+  /* ---------- v6 ---------- */
+  header .spacer { flex: 1; }
+  #hdrBack { display: none; }
+  body.in-view #hdrBack { display: inline-block; }
+  .home { flex: 1; overflow-y: auto; padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; align-content: start; }
+  .tile { background: linear-gradient(145deg, #232338, #1a1a29); border: 1px solid #2d2d42; border-radius: 16px; padding: 20px; cursor: pointer; min-height: 120px;
+          display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: .15s; }
+  .tile:hover, .tile:focus-visible { border-color: var(--accent); transform: translateY(-3px); background: linear-gradient(145deg, #2b2043, #1d1b2d); }
+  .tile .ic { font-size: 26px; } .tile h3 { font-size: 17px; word-break: break-word; }
+  .tile p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .tile.special { border-color: #4b2d6e; }
+  .home .empty { grid-column: 1 / -1; }
+  .search { background: #0f0f18; border: 1px solid var(--line); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; width: 200px; user-select: text; }
+  .view { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .view.active { display: flex; }
+  .card .fav { background: transparent; border: 0; cursor: pointer; font-size: 17px; padding: 2px 5px; color: var(--muted); border-radius: 6px; }
+  .card .fav:hover { color: #fff; background: #2a2a3d; } .card .fav.on { color: #ff4d7d; }
+  .cbar { height: 4px; background: #2a2a3d; border-radius: 99px; margin-top: 7px; overflow: hidden; } .cbar i { display: block; height: 100%; background: var(--accent); }
+  .dlg.wide { width: min(780px, 96vw); }
+  .lrow { display: flex; align-items: center; gap: 8px; background: #111119; border-radius: 10px; padding: 8px 10px; }
+  .lrow .meta { flex: 1; min-width: 0; } .lrow .meta b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lrow .meta span { font-size: 11px; color: var(--muted); } .lrow .meta span.err { color: #ff8a8a; }
+  .lrow .reorder .pos { width: 44px; }
+  #bottom { position: absolute; left: 24px; right: 24px; bottom: 62px; display: none; align-items: center; gap: 12px; font-size: 13px; text-shadow: 0 1px 6px #000; }
+  #bottom.on { display: flex; }
+  #bottom input[type=range] { flex: 1; accent-color: var(--accent); height: 6px; cursor: pointer; }
+  #bottom .tm { min-width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+  .livebtn { background: rgba(20,20,30,.6); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 5px 14px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .livebtn.behind { background: var(--accent); border-color: var(--accent); } .livebtn:not(.behind) { color: #ff6b6b; }
+  #clock { position: absolute; right: 24px; bottom: 18px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 1px;
+           background: rgba(10,10,18,.55); padding: 4px 14px; border-radius: 10px; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #clock small { font-size: 11px; color: #bbb; margin-left: 6px; letter-spacing: 0; font-weight: 400; }
+  #player.controls-on #clock { opacity: 1; }
+  #controls .top .ctl.small { margin-left: 0; }
+  #controls .top .grow { margin-left: auto; display: flex; gap: 10px; }
+  .ctl.fav.on svg, .ctl.fav.on { color: #ff4d7d; }
+  #favBtn { font-size: 20px; color: #fff; } #favBtn.on { color: #ff4d7d; }
+  #resumeNote { position: absolute; left: 24px; bottom: 110px; background: rgba(20,20,30,.92); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; font-size: 13px; display: flex; gap: 12px; align-items: center; z-index: 6; }
+  #resumeNote .btn { padding: 4px 12px; font-size: 12px; }
+  #epgBox { position: absolute; left: 24px; bottom: 24px; background: rgba(20,20,30,.85); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 16px; font-size: 13px; z-index: 6; backdrop-filter: blur(6px); max-width: 350px; display: none; text-shadow: 0 1px 4px #000; }
+  #player.controls-on #epgBox { display: block; }
+  #epgBox b { color: var(--accent); display: block; margin-bottom: 2px; }
+  #epgBox span { color: #ccc; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<!-- Açılış videosu -->
+<div id="splash">
+  <video id="splashVideo" src="assets/splash_intro.mp4" autoplay muted playsinline preload="auto"></video>
+  <div class="shade"></div>
+  <div class="caption"><div class="t">Türk IPTV Desktop</div><div class="s">Canlı Yayın, IPTV &amp; Radyo Oynatıcı</div></div>
+  <button id="skipBtn">Geç ›</button>
+</div>
+
+<header>
+  <button class="btn" id="hdrBack" title="Ana sayfa (Esc)">‹ Listeler</button>
+  <div class="logo"><img src="icon.jpg" alt="">Türk IPTV</div>
+  <div class="spacer"></div>
+  <button class="btn" id="openSettings">⚙️ Ayarlar</button>
+</header>
+
+<!-- Ana sayfa: yalnızca listeler -->
+<section class="page active" id="page-home"><div class="home" id="home"></div></section>
+
+<!-- Liste görünümü -->
+<section class="page" id="page-view">
+  <div class="toolbar" id="viewBar">
+    <b id="tbName"></b>
+    <input class="search" id="viewSearch" placeholder="Kanal ara…" aria-label="Kanal ara">
+    <button class="btn" id="editBtn" title="Kanalların sırasını değiştir">↕ Sırala</button>
+    <button class="btn" id="checkListBtn" title="Pasif linkleri bulur, çalışan yenisini arayıp değiştirir">🩺 Kontrol et &amp; onar</button>
+    <button class="btn danger" id="stopRepairBtn" hidden>■ Durdur</button>
+    <div class="progress" id="repairBar" hidden><i></i></div>
+    <span class="status" id="repairMsg" role="status"></span>
+  </div>
+  <div class="categories" id="viewCats"></div>
+  <div class="grid" id="viewGrid"></div>
+</section>
+
+<!-- Oynatıcı -->
+<div id="player" hidden>
+  <div id="epgBox"><b id="epgTitle">Program Rehberi (EPG)</b><span id="epgNow">Yayın akışı yükleniyor...</span></div>
+  <video id="radioBg" src="assets/radio_bg.mp4" muted loop playsinline preload="auto"></video>
+  <video id="video" playsinline></video>
+  <div id="status"></div>
+  <div id="controls">
+    <div class="top">
+      <button class="ctl back" id="backBtn" aria-label="Listeye dön" title="Listeye dön (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="ttl"><h3 id="pTitle"></h3><span id="pCat"></span></div>
+      <div class="grow">
+        <button class="ctl small" id="favBtn" aria-label="Favorilere ekle" title="Favorilere ekle / çıkar">♡</button>
+        <button class="ctl small" id="tcBtn" aria-label="Codec dönüştürme" title="Codec dönüştürme (ses/görüntü sorunlarında dene)">🎞</button>
+      </div>
+    </div>
+    <div class="center">
+      <button class="ctl" id="prevBtn" aria-label="Önceki kanal" title="Önceki kanal (←)"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="ctl big" id="ppBtn" aria-label="Oynat / Duraklat" title="Oynat / Duraklat (Boşluk)"></button>
+      <button class="ctl" id="nextBtn" aria-label="Sonraki kanal" title="Sonraki kanal (→)"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <div id="bottom">
+      <span class="tm" id="tCur"></span>
+      <input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Konum">
+      <span class="tm" id="tEnd"></span>
+      <button class="livebtn" id="liveBtn">● CANLI</button>
+    </div>
+  </div>
+  <div id="clock" aria-label="Türkiye saati"><span id="clockTxt"></span><small>TSİ</small></div>
+  <div id="resumeNote" hidden><span id="resumeTxt"></span><button class="btn" id="restartBtn">Baştan başla</button></div>
+  <div id="pinOverlay" hidden>
+    <div class="pin-box">
+      <h3>🔒 Ebeveyn Korumalı Kanal</h3>
+      <p>Bu kanal kilitli. 4 haneli PIN'i girin:</p>
+      <input type="password" id="pinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••" autocomplete="off">
+      <div id="pinError"></div>
+      <div class="row"><button class="btn" id="pinCancel">İptal</button><button class="btn primary" id="pinOk">Kilidi aç</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<!-- Ayarlar -->
+<div class="backdrop" id="settingsBackdrop" hidden>
+  <div class="dlg wide" role="dialog" aria-label="Ayarlar">
+    <h3>⚙️ Ayarlar</h3>
+    <div class="tabs">
+      <button class="tab active" data-tab="lists">📁 Listeler</button>
+      <button class="tab" data-tab="lock">🔒 Kanal Kilitleri</button>
+      <button class="tab" data-tab="repair">🛠 Onarım</button>
+      <button class="tab" data-tab="codec">🎞 Codec</button>
+      <button class="tab" data-tab="play">⏯ Oynatma</button>
+      <button class="tab" data-tab="about">ℹ Hakkında</button>
+    </div>
+    <div id="tab-lists" class="tabbody">
+      <div class="sub">
+        <h4>➕ M3U listesi ekle</h4>
+        <input id="listName" placeholder="Liste adı (isteğe bağlı)" maxlength="60" style="margin-bottom:8px">
+        document.getElementById('listSource').addEventListener('contextmenu', function(e) {
+  e.stopPropagation(); // Sağ tık menüsünün (yapıştır / seç) engellenmesini önle
+});
+document.getElementById('srcText').addEventListener('contextmenu', function(e) {
+  e.stopPropagation();
+});
+<textarea id="listSource" placeholder="M3U bağlantısı (önerilen: otomatik güncellenir), Nuvio manifest bağlantısı veya liste içeriği…"></textarea>
+        <div class="row"><button class="btn primary" id="addLinkBtn">Bağlantıdan / metinden ekle</button><button class="btn" id="addFileBtn">📂 Cihazdan dosya</button></div>
+        <div class="status" id="addStatus" role="status"></div>
+        <p style="margin:8px 0 0">Aynı bağlantı tekrar eklenirse yeni liste açılmaz, var olan güncellenir. Aynı adlı kanal farklı gruplarda varsa tek grupta tutulur.</p>
+      </div>
+      <div class="sub">
+        <h4>🔄 Otomatik güncelleme</h4>
+        <label class="chk"><input type="checkbox" id="optAutoUpdate"> Uygulama açıkken 7 günde bir bağlantılı listeleri arka planda güncelle</label>
+        <p id="updInfo"></p>
+        <div class="row" style="align-items:center"><button class="btn primary" id="updNow" style="flex:0 0 auto">⟳ Şimdi güncelle</button><div class="progress" id="updBar" hidden><i></i></div></div>
+        <div class="status" id="updMsg" role="status"></div>
+      </div>
+      <div class="sub">
+        <h4>Listelerim <small style="color:var(--muted);font-weight:400">· sıra ana sayfadaki sırayla aynıdır</small></h4>
+        <div id="listManage" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+    <div id="tab-lock" hidden class="tabbody">
+      <div id="lockGate" style="display:flex;flex-direction:column;gap:8px">
+        <p style="font-size:13px;color:var(--muted)">Kilit ayarlarını değiştirmek için PIN girin (varsayılan: 1234).</p>
+        <div class="row"><input type="password" id="gatePin" maxlength="4" inputmode="numeric" placeholder="PIN"><button class="btn primary" id="gateBtn" style="flex:0 0 auto">Aç</button></div>
+      </div>
+      <div id="lockBody" hidden style="display:flex;flex-direction:column;gap:10px">
+        <div class="row"><input type="password" id="newPin" maxlength="4" inputmode="numeric" placeholder="Yeni PIN (4 rakam)"><button class="btn" id="newPinBtn" style="flex:0 0 auto">PIN güncelle</button></div>
+        <input id="lockSearch" placeholder="Kanal ara…">
+        <div class="scroll" id="lockList"></div>
+      </div>
+    </div>
+    <div id="tab-repair" hidden class="tabbody">
+      <div class="sub">
+        <h4>Link onarıcı</h4>
+        <p>Pasif (yayını durmuş / linki değişmiş) kanalları bulur. Önce aynı kanalın listedeki yedek bağlantılarını, sonra diğer listelerinizi ve genel katalogları tarar; çalışanla değiştirir. Eski bağlantı saklanır, kanalın sırası ve kilidi bozulmaz.</p>
+        <label class="chk"><input type="checkbox" id="optAutoHeal"> Oynatıcıda yayın açılmazsa otomatik yeni link ara</label>
+        <label class="chk"><input type="checkbox" id="optDefSources"> Varsayılan kaynakları kullan (iptv-org Türkiye, GitHub ana liste)</label>
+        <textarea id="srcText" placeholder="Ek kaynak liste bağlantıları (M3U), satır başına bir tane"></textarea>
+        <div class="row"><button class="btn" id="saveSrc">Kaynakları kaydet</button><button class="btn primary" id="repairAll">🩺 Tüm listeleri kontrol et &amp; onar</button></div>
+        <div class="row" style="margin-top:8px;align-items:center"><div class="progress" id="repairBar2" hidden><i></i></div><button class="btn danger" id="stopRepairBtn2" hidden style="flex:0 0 auto">■ Durdur</button></div>
+        <div class="status" id="repairMsg2" role="status"></div>
+        <div class="logbox" id="repairLog"></div>
+      </div>
+    </div>
+    <div id="tab-codec" hidden class="tabbody">
+      <div class="sub">
+        <h4>Özel ses ve video codec desteği</h4>
+        <p id="ffStatus"></p>
+        <label class="chk"><input type="checkbox" id="optAutoTc"> Oynatılamayan codec'lerde otomatik dönüştür</label>
+        <p style="margin-bottom:4px">Video:</p><div class="chips-inline" id="codecVideo"></div>
+        <p style="margin-bottom:4px">Ses:</p><div class="chips-inline" id="codecAudio"></div>
+        <p>Tarayıcının çalamadığı bir yayın açıldığında ffmpeg onu anında H.264 + AAC'ye (yalnızca ses ise MP3'e) çevirir. Görüntü var ama ses yoksa oynatıcıdaki 🎞 düğmesiyle o kanal için dönüştürmeyi elle açabilirsiniz.</p>
+      </div>
+    </div>
+    <div id="tab-play" hidden class="tabbody">
+      <div class="sub">
+        <h4>⏯ Durdur-izle (canlı yayın)</h4>
+        <label class="chk"><input type="checkbox" id="optTimeshift"> Canlı yayını 90 dakikaya kadar tamponla (durdur, geri sar, kaldığın yerden devam et)</label>
+        <p>Canlı kanal açıldığında yayın, bilgisayarınızdaki geçici bir klasöre kayan 90 dakikalık pencereyle yazılır; duraklatıp sonra devam edebilir, çubuktan geriye gidebilir ve «CANLI» düğmesiyle yayına dönebilirsiniz. Tampon yalnızca uygulama açıkken tutulur, kanal değişince/uygulama kapanınca silinir. Disk kullanımı yayının bitrate'ine bağlıdır (90 dk ≈ 1–3 GB). ffmpeg gerekir; tampon kurulamazsa yayın doğrudan oynar.</p>
+        <p style="margin:0">Dizi ve film gruplarında kaldığınız yer (dizi, bölüm, süre) otomatik hatırlanır ve ana sayfadaki «İzlemeye Devam Et» kartında görünür.</p>
+      </div>
+    </div>
+    <div id="tab-about" hidden class="tabbody">
+      <div class="sub">
+        <h4>Uygulama sürümü</h4>
+        <p>GitHub deposundaki son sürüm bilgisini gösterir.</p>
+        <button class="btn" id="updApp">🚀 Sürümü kontrol et</button>
+      </div>
+      <div class="sub">
+        <h4>📜 Lisans (MIT License)</h4>
+        <p>Bu yazılım uluslararası geçerliliğe sahip <b>MIT Lisansı</b> altında ücretsiz ve açık kaynaklıdır. Üçüncü taraf bileşenler: <code>hls.js</code> (Apache 2.0), <code>pywebview</code> (BSD-3-Clause), <code>imageio-ffmpeg</code> (BSD-2-Clause) ve <code>FFmpeg</code> (LGPL/GPL).</p>
+        <pre class="logbox" style="margin:0;white-space:pre-wrap;font-family:monospace;background:#0f0f18;padding:10px;border-radius:8px;border:1px solid var(--line);user-select:text;-webkit-user-select:text;">MIT License
+
+Copyright (c) 2026 ERDEM EV
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+      </div>
+      <div class="sub">
+        <h4>⚠️ Sorumluluk Bildirgesi ve Yasal Uyarı</h4>
+        <p>Türk IPTV Desktop yalnızca kullanıcının kendi sağladığı listeleri/bağlantıları oynatan bir medya oynatıcıdır. Uygulama vasıtasıyla yasal olmayan, izinsiz veya telif hakkı ihlali içeren yayınların izlenmesinden doğabilecek tüm hukuki ve cezai sorumluluk tamamen kullanıcıya aittir.</p>
+      </div>
+    </div>
+    <div class="status" id="settingsStatus" role="status"></div>
+    <div class="actions"><button class="btn" id="closeSettings">Kapat</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ====================== yardımcılar ====================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON = {
+  play:  '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+};
+async function call(name, ...args) {
+  try { return await window.pywebview.api[name](...args); }
+  catch (e) { return { success: false, error: String(e && e.message || e) }; }
+}
+function setStatus(el, msg, isErr) { el.textContent = msg || ''; el.classList.toggle('err', !!isErr); }
+const fmtT = s => {
+  s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+const fmtDate = ts => { try { return new Date(ts).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return ''; } };
+
+/* ====================== durum ====================== */
+const S = { lists: [], locked: new Set(), favs: [], progress: [], byId: new Map(),
+            view: { type: 'home', id: null }, cat: 'Tümü', q: '', edit: false, flashId: null,
+            settings: { auto_heal: true, auto_transcode: true, use_default_sources: true, auto_update: true, timeshift: true,
+                        last_auto_update: 0, repair_sources: [], ffmpeg: false, codecs: { video: [], audio: [] } } };
+
+async function reload() {
+  const d = await call('get_app_data');
+  if (!d || !d.lists) return;
+  S.lists = d.lists; S.locked = new Set(d.locked || []); S.favs = d.favorites || []; S.progress = d.progress || [];
+  S.settings = Object.assign(S.settings, d.settings || {});
+  S.byId = new Map();
+  S.lists.forEach(l => l.channels.forEach(c => { if (!S.byId.has(c.id)) S.byId.set(c.id, c); }));
+  if (S.view.type === 'list' && !curList()) goHome();
+  renderAll(); applySettingsUi();
+}
+const curList = () => S.view.type === 'list' ? S.lists.find(l => l.id === S.view.id) || null : null;
+const favChannels = () => S.favs.map(id => S.byId.get(id)).filter(Boolean);
+function viewChannels() {                       // görünümdeki (süzülmüş) kanallar
+  let items = S.view.type === 'list' ? (curList() ? curList().channels : []) : S.view.type === 'fav' ? favChannels() : [];
+  if (S.cat !== 'Tümü') items = items.filter(c => c.category === S.cat);
+  const q = S.q.trim().toLocaleLowerCase('tr');
+  return q ? items.filter(c => c.name.toLocaleLowerCase('tr').includes(q)) : items;
+}
+const baseChannels = () => S.view.type === 'list' ? (curList() ? curList().channels : []) : S.view.type === 'fav' ? favChannels() : [];
+
+/* ====================== çizim ====================== */
+const badgeHtml = c => c.health === 'dead' ? '<span class="badge dead" title="Bağlantı yanıt vermiyor">⚠ pasif</span>'
+  : c.health === 'healed' ? `<span class="badge healed" title="${esc('Eski bağlantı: ' + (c.prev_url || ''))}">🔧 onarıldı</span>` : '';
+
+function renderHome() {
+  const tiles = [];
+  if (S.progress.length) tiles.push(`<div class="tile special" data-open="cont" tabindex="0"><div class="ic">▶</div><div><h3>İzlemeye Devam Et</h3><p>${S.progress.length} dizi / film</p></div></div>`);
+  if (S.favs.length) tiles.push(`<div class="tile special" data-open="fav" tabindex="0"><div class="ic">♥</div><div><h3>Favoriler</h3><p>${favChannels().length} kanal</p></div></div>`);
+  S.lists.forEach(l => {
+    const groups = new Set(l.channels.map(c => c.category)).size, dead = l.channels.some(c => c.health === 'dead');
+    tiles.push(`<div class="tile" data-open="list" data-id="${esc(l.id)}" tabindex="0"><div class="ic">📁</div><div><h3>${esc(l.name)}</h3>
+      <p>${l.channels.length} kanal · ${groups} grup${dead ? ' · ⚠ pasif var' : ''}</p></div></div>`);
+  });
+  $('#home').innerHTML = tiles.length ? tiles.join('')
+    : '<div class="empty">Henüz liste yok.<br>M3U listelerini <b>Ayarlar › Listeler</b> bölümünden ekleyebilirsiniz.<br><br><button class="btn primary" id="goSettings">⚙️ Ayarlar\'ı aç</button></div>';
+}
+
+function chipsHtml(channels, active) {
+  const cats = ['Tümü', ...new Set(channels.map(c => c.category))];
+  return cats.length <= 2 ? '' : cats.map(c => `<button class="chip ${c === active ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+}
+function cardsHtml(items) {
+  const l = curList(), canEdit = S.edit && !!l && !S.q.trim() && S.cat === 'Tümü', total = l ? l.channels.length : 0;
+  const pos = l ? new Map(l.channels.map((c, i) => [c.id, i + 1])) : null;
+  const fav = new Set(S.favs);
+  return items.map((c, i) => `
+    <div class="card" data-idx="${i}" data-id="${esc(c.id)}" tabindex="0">
+      <div class="info"><h4>${S.locked.has(c.id) ? '🔒 ' : ''}${esc(c.name)}${badgeHtml(c)}</h4><p>${esc(c.category)}</p></div>
+      <div class="tail">
+        ${canEdit ? `<div class="reorder">
+          <button class="mv" data-mv="up" title="Yukarı taşı" aria-label="Yukarı taşı">▲</button>
+          <input class="pos" type="number" min="1" max="${total}" value="${pos.get(c.id)}" data-pos title="Sıra numarası (1–${total}) yazıp Enter'a basın" aria-label="Sıra numarası">
+          <span class="tot">/${total}</span>
+          <button class="mv" data-mv="down" title="Aşağı taşı" aria-label="Aşağı taşı">▼</button>
+        </div><button class="x" data-remove="${esc(c.id)}" title="Listeden çıkar" aria-label="Listeden çıkar">✕</button>` : ''}
+        <button class="fav ${fav.has(c.id) ? 'on' : ''}" data-fav="${esc(c.id)}" title="Favori" aria-label="Favori">${fav.has(c.id) ? '♥' : '♡'}</button>
+        <span>▶</span>
+      </div>
+    </div>`).join('');
+}
+function contCardsHtml() {
+  return S.progress.map((p, i) => {
+    const pct = p.dur ? Math.min(100, Math.round(100 * p.pos / p.dur)) : 0;
+    const title = p.series || p.name;
+    return `<div class="card" data-cont="${i}" tabindex="0">
+      <div class="info"><h4>${esc(title)}</h4><p>${p.label ? esc(p.label) + ' · ' : ''}${fmtT(p.pos)} / ${fmtT(p.dur)} (%${pct})</p><div class="cbar"><i style="width:${pct}%"></i></div></div>
+      <div class="tail"><button class="x" data-clear="${esc(p.pid)}" title="Listeden kaldır" aria-label="Kaldır">✕</button><span>▶</span></div></div>`;
+  }).join('');
+}
+function renderView() {
+  const v = S.view, inView = v.type !== 'home';
+  $('#viewBar').querySelectorAll('.search,#editBtn,#checkListBtn').forEach(el => el.hidden = v.type === 'cont');
+  $('#editBtn').hidden = v.type !== 'list'; $('#checkListBtn').hidden = v.type !== 'list';
+  $('#editBtn').classList.toggle('primary', S.edit);
+  if (!inView) return;
+  const l = curList();
+  $('#tbName').textContent = v.type === 'list' ? (l ? `${l.name} · ${l.channels.length} kanal` : '') : v.type === 'fav' ? `♥ Favoriler · ${S.favs.length}` : '▶ İzlemeye Devam Et';
+  $('#viewCats').innerHTML = v.type === 'cont' ? '' : chipsHtml(baseChannels(), S.cat);
+  const grid = $('#viewGrid');
+  if (v.type === 'cont') {
+    grid.innerHTML = S.progress.length ? contCardsHtml() : '<div class="empty">Henüz yarım bıraktığınız dizi veya film yok.<br>Dizi/film gruplarında izlediğiniz yer burada görünür.</div>';
+  } else {
+    const items = viewChannels();
+    grid.innerHTML = items.length ? cardsHtml(items)
+      : `<div class="empty">${v.type === 'fav' ? 'Favori kanal yok. Kanal kartındaki ♡ simgesiyle ekleyin.' : S.q ? 'Eşleşen kanal yok.' : 'Bu listede kanal yok.'}</div>`;
+  }
+  if (S.flashId) {
+    const el = $(`#viewGrid [data-id="${CSS.escape(S.flashId)}"]`);
+    if (el) { el.scrollIntoView({ block: 'nearest' }); el.classList.add('flash'); }
+    S.flashId = null;
+  }
+}
+function renderAll() { renderHome(); renderView(); renderListManage(); }
+
+/* ====================== gezinme ====================== */
+function showPage(p) { $$('.page').forEach(el => el.classList.toggle('active', el.id === 'page-' + p)); document.body.classList.toggle('in-view', p !== 'home'); }
+function goHome() { S.view = { type: 'home', id: null }; S.cat = 'Tümü'; S.q = ''; S.edit = false; $('#viewSearch').value = ''; showPage('home'); renderAll(); }
+function openView(type, id) { S.view = { type, id: id || null }; S.cat = 'Tümü'; S.q = ''; S.edit = false; $('#viewSearch').value = ''; showPage('view'); renderAll(); }
+$('#hdrBack').addEventListener('click', goHome);
+function homeActivate(e) {
+  if (e.type === 'keydown' && e.key !== 'Enter') return;
+  if (e.target.closest('#goSettings')) return openSettings();
+  const t = e.target.closest('[data-open]'); if (t) openView(t.dataset.open, t.dataset.id);
+}
+$('#home').addEventListener('click', homeActivate);
+$('#home').addEventListener('keydown', homeActivate);
+
+$('#viewCats').addEventListener('click', e => { const c = e.target.closest('[data-cat]'); if (c) { S.cat = c.dataset.cat; renderView(); } });
+$('#viewSearch').addEventListener('input', e => { S.q = e.target.value; renderView(); });
+$('#editBtn').addEventListener('click', () => { S.edit = !S.edit; renderView(); });
+
+function cardActivate(e) {
+  if (e.type === 'keydown' && (e.key !== 'Enter' || e.target.tagName === 'INPUT')) return;
+  if (e.target.closest('.reorder, [data-remove], [data-fav], [data-clear]')) return;
+  const cont = e.target.closest('[data-cont]');
+  if (cont) return openContinue(S.progress[+cont.dataset.cont]);
+  const card = e.target.closest('.card'); if (!card) return;
+  const l = curList();
+  openChannel(viewChannels(), +card.dataset.idx, l ? l.id : '');
+}
+function openContinue(p) {
+  const ch = p && S.byId.get(p.ch_id);
+  if (!ch) return toast('Bu kanal artık listelerde yok');
+  const l = S.lists.find(x => x.id === p.list_id && x.channels.some(c => c.id === ch.id)) || S.lists.find(x => x.channels.some(c => c.id === ch.id));
+  const items = l ? l.channels : [ch];
+  openChannel(items, Math.max(0, items.findIndex(c => c.id === ch.id)), l ? l.id : '');
+}
+async function toggleFav(id) {
+  const r = await call('toggle_favorite', id);
+  if (!r.success) return;
+  S.favs = r.on ? [...S.favs, id] : S.favs.filter(x => x !== id);
+  renderAll(); syncFavBtn();
+}
+
+/* Liste içi sıralama: ▲▼ görünen komşuyla yer değiştirir, numara kutusu 1..N mutlak konumdur */
+let moving = false;
+async function moveChannel(id, target) {
+  const l = curList(); if (!l || moving) return;
+  const from = l.channels.findIndex(c => c.id === id); if (from < 0) return;
+  target = Math.max(1, Math.min(l.channels.length, parseInt(target, 10) || 0));
+  if (!target || target === from + 1) return renderView();
+  moving = true;
+  try {
+    const r = await call('move_list_channel', l.id, id, target);
+    if (!r.success) { toast('❌ ' + r.error); return renderView(); }
+    const i = l.channels.findIndex(c => c.id === id);
+    const [ch] = l.channels.splice(i, 1); l.channels.splice(r.pos - 1, 0, ch);
+    S.flashId = id; renderView();
+  } finally { moving = false; }
+}
+function neighborPos(id, dir) {
+  const view = viewChannels(), l = curList(), vi = view.findIndex(c => c.id === id);
+  const nb = view[vi + dir]; if (!nb) return 0;
+  return l.channels.findIndex(c => c.id === nb.id) + 1;
+}
+$('#viewGrid').addEventListener('click', async e => {
+  const card = e.target.closest('.card');
+  const mv = e.target.closest('[data-mv]');
+  if (mv && card) { const t = neighborPos(card.dataset.id, mv.dataset.mv === 'up' ? -1 : 1); if (t) moveChannel(card.dataset.id, t); return; }
+  const fv = e.target.closest('[data-fav]'); if (fv) return toggleFav(fv.dataset.fav);
+  const cl = e.target.closest('[data-clear]'); if (cl) { await call('clear_progress', cl.dataset.clear); return reload(); }
+  if (e.target.closest('.reorder')) return;
+  const rm = e.target.closest('[data-remove]');
+  if (rm) { await call('remove_list_channel', S.view.id, rm.dataset.remove); return reload(); }
+  cardActivate(e);
+});
+$('#viewGrid').addEventListener('keydown', e => {
+  const pos = e.target.closest('[data-pos]');
+  if (pos && e.key === 'Enter') { e.preventDefault(); moveChannel(pos.closest('.card').dataset.id, pos.value); return; }
+  cardActivate(e);
+});
+$('#viewGrid').addEventListener('change', e => { const pos = e.target.closest('[data-pos]'); if (pos) moveChannel(pos.closest('.card').dataset.id, pos.value); });
+
+/* ====================== liste ekleme / yönetme (Ayarlar › Listeler) ====================== */
+const addStatus = $('#addStatus');
+function resultMsg(r) {
+  const parts = [];
+  if (r.added) parts.push(`${r.added} yeni eklendi`);
+  if (r.updated) parts.push(`${r.updated} güncellendi`);
+  if (!parts.length) parts.push('değişiklik yok, liste zaten güncel');
+  return `✅ ${r.name || 'Liste'}: ${parts.join(', ')} (toplam ${r.total ?? '—'})`;
+}
+$('#addLinkBtn').addEventListener('click', async () => {
+  const btn = $('#addLinkBtn'), src = $('#listSource').value.trim();
+  if (!src) return setStatus(addStatus, 'Bir bağlantı veya liste içeriği girin', true);
+  btn.disabled = true; setStatus(addStatus, 'Ekleniyor…');
+  const r = await call('add_list', src, $('#listName').value);
+  btn.disabled = false;
+  if (!r.success) return setStatus(addStatus, '❌ ' + r.error, true);
+  setStatus(addStatus, resultMsg(r));
+  $('#listSource').value = ''; $('#listName').value = '';
+  await reload();
+});
+$('#addFileBtn').addEventListener('click', async () => {
+  const btn = $('#addFileBtn'); btn.disabled = true;
+  const r = await call('add_list_from_file');
+  btn.disabled = false;
+  if (r.cancelled) return;
+  if (!r.success) return setStatus(addStatus, '❌ ' + r.error, true);
+  setStatus(addStatus, r.lists > 1 ? `✅ ${r.lists} liste: ${r.added} yeni, ${r.updated} güncellendi` : resultMsg(r));
+  await reload();
+});
+
+function renderListManage() {
+  const box = $('#listManage'), n = S.lists.length;
+  box.innerHTML = n ? S.lists.map((l, i) => `
+    <div class="lrow" data-id="${esc(l.id)}">
+      <div class="meta"><b>${esc(l.name)}</b>
+        <span>${l.channels.length} kanal · ${l.kind === 'link' ? 'bağlantı' : l.kind === 'file' ? 'dosya' : l.kind === 'legacy' ? 'eski kayıt' : 'metin (güncellenemez)'}${l.checked ? ' · son kontrol ' + esc(fmtDate(l.checked)) : ''}</span>
+        ${l.last_error ? `<span class="err">⚠ ${esc(l.last_error)}</span>` : ''}</div>
+      <div class="reorder">
+        <button class="mv" data-lmv="up" title="Yukarı" aria-label="Listeyi yukarı taşı">▲</button>
+        <input class="pos" type="number" min="1" max="${n}" value="${i + 1}" data-lpos aria-label="Liste sırası">
+        <span class="tot">/${n}</span>
+        <button class="mv" data-lmv="down" title="Aşağı" aria-label="Listeyi aşağı taşı">▼</button>
+      </div>
+      ${l.kind === 'link' || l.kind === 'file' ? `<button class="icon-btn" data-refresh="${esc(l.id)}" title="Şimdi yenile" aria-label="Yenile">⟳</button>` : ''}
+      <button class="icon-btn" data-del="${esc(l.id)}" title="Listeyi sil" aria-label="Listeyi sil">🗑</button>
+    </div>`).join('') : '<div class="status">Henüz liste yok.</div>';
+}
+let delTimer = null, movingList = false;
+async function moveList(id, target) {
+  if (movingList) return; movingList = true;
+  try {
+    const r = await call('move_list', id, target);
+    if (!r.success) setStatus(addStatus, '❌ ' + r.error, true);
+    await reload();
+  } finally { movingList = false; }
+}
+$('#listManage').addEventListener('click', async e => {
+  const row = e.target.closest('.lrow'); if (!row) return;
+  const id = row.dataset.id, i = S.lists.findIndex(l => l.id === id);
+  const mv = e.target.closest('[data-lmv]'), del = e.target.closest('[data-del]'), ref = e.target.closest('[data-refresh]');
+  if (mv) return moveList(id, i + 1 + (mv.dataset.lmv === 'up' ? -1 : 1));
+  if (del) {
+    if (del.classList.contains('confirm')) { clearTimeout(delTimer); await call('delete_list', id); return reload(); }
+    del.classList.add('confirm'); del.textContent = 'Sil?';
+    clearTimeout(delTimer); delTimer = setTimeout(() => { del.classList.remove('confirm'); del.textContent = '🗑'; }, 3000);
+    return;
+  }
+  if (ref) {
+    ref.disabled = true; setStatus(addStatus, 'Yenileniyor…');
+    const r = await call('refresh_list', id);
+    setStatus(addStatus, r.success ? resultMsg(r) : '❌ ' + r.error, !r.success);
+    return reload();
+  }
+});
+$('#listManage').addEventListener('change', e => { const p = e.target.closest('[data-lpos]'); if (p) moveList(p.closest('.lrow').dataset.id, p.value); });
+$('#listManage').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('[data-lpos]')) e.target.blur(); });
+
+/* ---- otomatik güncelleme ---- */
+let updTimer = null;
+function paintUpdate(s) {
+  const pct = s.total ? Math.round(100 * s.done / s.total) : 0;
+  $('#updBar').hidden = !s.running; $('#updBar i').style.width = pct + '%'; $('#updNow').disabled = !!s.running;
+  let msg = '';
+  if (s.running) msg = `Güncelleniyor… ${s.done}/${s.total}`;
+  else if (s.finished) msg = `✅ Bitti: ${s.added} yeni, ${s.updated} güncellendi` + (s.errors && s.errors.length ? ` · ⚠ ${s.errors.join('; ')}` : '');
+  setStatus($('#updMsg'), msg, !s.running && s.errors && s.errors.length > 0);
+  const last = s.last_auto_update ? s.last_auto_update * 1000 : 0;
+  $('#updInfo').textContent = last
+    ? `Son otomatik güncelleme: ${fmtDate(last)} · sonraki: ${fmtDate(last + 7 * 864e5)} ya da sonrası (uygulama açıkken)`
+    : 'Henüz otomatik güncelleme yapılmadı; uygulama açıkken ilk fırsatta yapılır.';
+}
+function pollUpdate() {
+  clearTimeout(updTimer);
+  updTimer = setTimeout(async () => { const s = await call('get_update_status'); paintUpdate(s); if (s.running) pollUpdate(); else reload(); }, 700);
+}
+$('#updNow').addEventListener('click', async () => {
+  const r = await call('update_all_lists');
+  if (!r.success) return setStatus($('#updMsg'), '❌ ' + r.error, true);
+  paintUpdate({ running: true, total: 1, done: 0 }); pollUpdate();
+});
+
+/* ====================== oynatıcı ====================== */
+const player = $('#player'), video = $('#video'), radioBg = $('#radioBg'), statusEl = $('#status');
+let ctx = [], idx = -1, ctxListId = '', hls = null, playToken = 0, playerOpen = false, tsMode = false, tsActive = false;
+let hideTimer = null, pausedAt = 0, netRetry = 0, mediaRetry = 0, failed = false, userSeekAt = 0, lastSave = 0;
+let rec = { transcoded: false, diagnosed: false, healed: false, persistTc: false, tsFailed: false };
+
+const RADIO_CAT = /rad[iy]o/i, RADIO_NAME = /(^|[^a-zçğıöşü])fm($|[^a-zçğıöşü])|radyo|radio/i;
+const looksRadio = ch => RADIO_CAT.test(ch.category) || RADIO_NAME.test(ch.name);
+const VOD_CAT = /dizi|film|sinema|movie|series|vod|belgesel|sezon|bölüm/i, VOD_URL = /\.(mp4|mkv|avi|mov|m4v|mp3|aac|ogg|flac)(\?|$)/i;
+const looksVod = ch => VOD_CAT.test(ch.category) || VOD_URL.test(ch.url.split('#')[0]);
+const h264Ok = () => video.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"') !== '';
+
+function toast(msg, ms = 3800) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms);
+}
+/* Fare hareketi: imleç + kontroller + saat görünür; 4 sn hareketsizlikte hepsi kaybolur */
+function showControls() {
+  if (!playerOpen) return;
+  player.classList.add('controls-on');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => player.classList.remove('controls-on'), 4000);
+}
+function syncPP() { $('#ppBtn').innerHTML = video.paused ? ICON.play : ICON.pause; }
+function syncFavBtn() { const ch = ctx[idx], on = !!(ch && S.favs.includes(ch.id)); const b = $('#favBtn'); b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡'; }
+function updateTcBtn() {
+  const ch = ctx[idx], on = !!(ch && (ch.transcode || rec.transcoded));
+  const b = $('#tcBtn'); b.classList.toggle('on', on);
+  b.title = on ? 'Codec dönüştürme AÇIK (kapatmak için tıklayın)' : 'Codec dönüştürme (ses/görüntü sorunlarında deneyin)';
+}
+function setRadio(on, restart) {
+  player.classList.toggle('radio', on);
+  if (!on) return radioBg.pause();
+  if (restart) radioBg.currentTime = 0;
+  radioBg.play().catch(() => {});
+}
+function setLoading(msg) { statusEl.innerHTML = `<div class="spinner"></div>${msg ? `<div>${esc(msg)}</div>` : ''}`; }
+function clearStatus() { statusEl.innerHTML = ''; }
+function fail(msg) {
+  failed = true; video.pause(); syncPP();
+  statusEl.innerHTML = `<div style="font-size:16px;text-align:center;padding:0 24px">⚠ ${esc(msg)}</div><button class="btn primary" id="retryBtn">Tekrar dene</button>`;
+  showControls();
+}
+function teardown() {
+  if (hls) { hls.destroy(); hls = null; }
+  video.pause(); video.removeAttribute('src'); video.load();
+  tsMode = false; updateSeek();
+}
+function stopTs() { if (tsActive) { tsActive = false; call('stop_timeshift'); } }
+
+/* Türkiye saati (24 saat) */
+const clockFmt = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+function tickClock() { $('#clockTxt').textContent = clockFmt.format(new Date()); }
+tickClock(); setInterval(tickClock, 1000);
+
+async function loadEpg(chName) {
+  const r = await call('get_epg', chName);
+  if (r && r.success && r.now) {
+    $('#epgTitle').textContent = chName;
+    $('#epgNow').textContent = r.now;
+    $('#epgBox').style.display = 'block';
+  } else {
+    $('#epgBox').style.display = 'none';
+  }
+}
+function openChannel(items, i, listId) { ctx = items; ctxListId = listId || ''; playerOpen = true; player.hidden = false; startAt(i); loadEpg(ch.name); }
+function startAt(i) {
+  saveProgress(true);
+  const ch = ctx[i]; if (!ch) return;
+  idx = i; ++playToken; failed = false; netRetry = mediaRetry = 0;
+  rec = { transcoded: false, diagnosed: false, healed: false, persistTc: false, tsFailed: false };
+  teardown(); clearStatus(); hidePin(); updateTcBtn(); syncFavBtn(); $('#resumeNote').hidden = true;
+  $('#pTitle').textContent = ch.name; $('#pCat').textContent = ch.category;
+  setRadio(looksRadio(ch), true);
+  syncPP(); showControls();
+  if (S.locked.has(ch.id)) { stopTs(); return showPin(); }       // kilitliyse yayın hiç başlamaz
+  loadStream(ch, playToken);
+}
+
+/* Canlı kanalda önce 90 dk'lık tampon; olmazsa (ffmpeg yok, VOD, hata) doğrudan oynat */
+async function loadStream(ch, token) {
+  failed = false;
+  if (ch.transcode && S.settings.ffmpeg) { stopTs(); return startTranscoded(ch, token); }
+  const wantTs = S.settings.timeshift && S.settings.ffmpeg && !rec.tsFailed && !looksRadio(ch) && !looksVod(ch) && h264Ok();
+  if (!wantTs) { stopTs(); return loadDirect(ch, token); }
+  setLoading('Canlı yayın tamponu hazırlanıyor…');
+  tsActive = true;
+  const r = await call('start_timeshift', ch.url.split('#')[0]);
+  if (token !== playToken || !playerOpen) return;
+  if (!r.success) { tsActive = false; rec.tsFailed = true; return loadDirect(ch, token); }
+  startHls(ch, token, r.url, true);
+}
+function loadDirect(ch, token) {
+  const url = ch.url.split('#')[0];
+  const isHls = url.includes('.m3u8') || url.includes('.smil');
+  setLoading('Yükleniyor…');
+  if (isHls && window.Hls && Hls.isSupported()) startHls(ch, token, url, false);
+  else { video.src = url; video.play().catch(err => { if (token === playToken && err && err.name !== 'AbortError') recover(ch, token, 'error'); }); }
+}
+function startHls(ch, token, url, ts) {
+  const cfg = ts ? { enableWorker: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: Infinity, manifestLoadingMaxRetry: 2, fragLoadingMaxRetry: 4 }
+                 : { enableWorker: true, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3 };
+  hls = new Hls(cfg); tsMode = ts;
+  const h = hls;
+  h.loadSource(url); h.attachMedia(video);
+  h.on(Hls.Events.MANIFEST_PARSED, () => { if (token === playToken) video.play().catch(err => { if (token === playToken && err && err.name !== 'AbortError') recover(ch, token, 'error'); }); });
+  h.on(Hls.Events.ERROR, (_e, d) => {
+    if (token !== playToken || !d.fatal) return;
+    if (ts) { rec.tsFailed = true; stopTs(); teardown(); return loadDirect(ch, token); }   // tampon bozulduysa canlıya doğrudan dön
+    if (d.details === 'bufferAddCodecError' || d.details === 'manifestIncompatibleCodecsError') return recover(ch, token, 'codec');
+    if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetry++ < 3) { setLoading('Bağlantı yeniden deneniyor…'); setTimeout(() => token === playToken && h.startLoad(), 1500); }
+    else if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetry++ < 2) h.recoverMediaError();
+    else recover(ch, token, 'error');
+  });
+}
+
+/* ffmpeg köprüsü: tarayıcının çalamadığı ses/video codec'lerini H.264+AAC / MP3'e çevirir */
+async function startTranscoded(ch, token) {
+  teardown(); setLoading('Codec dönüştürülüyor…');
+  const r = await call('get_transcode_url', ch.url.split('#')[0], h264Ok());
+  if (token !== playToken || !playerOpen) return;
+  if (!r.success) return fail(r.error || 'Dönüştürme başlatılamadı');
+  rec.transcoded = true; updateTcBtn();
+  video.src = r.url;
+  video.play().catch(err => { if (token === playToken && err && err.name !== 'AbortError') fail('Dönüştürülen yayın oynatılamadı'); });
+}
+
+async function recover(ch, token, why) {
+  if (token !== playToken || !playerOpen || !ch) return;
+  const t = ++playToken;
+  teardown(); stopTs();
+  if (rec.transcoded) return fail('Dönüştürülen yayın da açılamadı');
+  const canTc = S.settings.ffmpeg && S.settings.auto_transcode;
+  if (why === 'codec' && canTc) { rec.persistTc = true; return startTranscoded(ch, t); }
+  if (rec.diagnosed) return fail('Yayın açılamadı');
+  rec.diagnosed = true;
+  setLoading('Bağlantı kontrol ediliyor…');
+  const d = await call('diagnose', ch.url.split('#')[0]);
+  if (t !== playToken || !playerOpen) return;
+  if (d.alive) {
+    if (canTc) return startTranscoded(ch, t);
+    return fail('Yayın açılamadı. Bağlantı yanıt veriyor; codec sorunu olabilir (Ayarlar › Codec).');
+  }
+  if (!S.settings.auto_heal || rec.healed) return fail('Bağlantı pasif: yayın yanıt vermiyor.');
+  rec.healed = true;
+  setLoading('Yayın pasif. Çalışan yeni bağlantı aranıyor…');
+  const r = await call('repair_channel', ch.id);
+  if (t !== playToken || !playerOpen) return;
+  if (r.healed && r.url) {
+    ch.url = r.url; ch.health = 'healed';
+    toast('🔧 Yeni bağlantı bulundu ve listede güncellendi');
+    reload(); rec.diagnosed = false;
+    return loadStream(ch, t);
+  }
+  fail(r.alive ? 'Yayın açılamadı. Bağlantı yanıt veriyor.' : 'Bağlantı pasif; çalışan bir alternatif bulunamadı.');
+}
+
+async function toggleTranscode() {
+  const ch = ctx[idx]; if (!ch) return;
+  showControls();
+  if (!S.settings.ffmpeg) return toast('ffmpeg bulunamadı: Ayarlar › Codec bölümüne bakın');
+  ch.transcode = !ch.transcode;
+  await call('set_channel_transcode', ch.id, ch.transcode);
+  toast(ch.transcode ? '🎞 Bu kanal artık dönüştürülerek oynatılacak' : '🎞 Dönüştürme kapatıldı');
+  if ($('#pinOverlay').hidden) startAt(idx); else updateTcBtn();
+}
+
+/* ---- konum çubuğu: dizi/film süresi ya da canlı tampon ---- */
+const seekEl = $('#seek');
+function seekRange() {
+  if (tsMode && video.seekable && video.seekable.length) return { live: true, start: video.seekable.start(0), end: video.seekable.end(video.seekable.length - 1) };
+  if (!tsMode && isFinite(video.duration) && video.duration > 0) return { live: false, start: 0, end: video.duration };
+  return null;
+}
+function liveEdge(r) { return hls && hls.liveSyncPosition ? Math.min(hls.liveSyncPosition, r.end) : r.end - 3; }
+function updateSeek() {
+  const r = seekRange(), box = $('#bottom');
+  box.classList.toggle('on', !!r);
+  if (!r) return;
+  const live = r.live, cur = video.currentTime || 0;
+  if (Date.now() - userSeekAt > 600) { seekEl.min = r.start; seekEl.max = r.end; seekEl.value = cur; }
+  if (live) {
+    const behind = Math.max(0, liveEdge(r) - cur), isBehind = behind > 3;
+    $('#tCur').textContent = isBehind ? '−' + fmtT(behind) : '';
+    $('#tEnd').textContent = 'Tampon ' + fmtT(r.end - r.start);
+    const b = $('#liveBtn'); b.hidden = false; b.classList.toggle('behind', isBehind); b.textContent = isBehind ? '⏭ Canlıya dön' : '● CANLI';
+  } else {
+    $('#tCur').textContent = fmtT(cur); $('#tEnd').textContent = fmtT(r.end); $('#liveBtn').hidden = true;
+  }
+}
+seekEl.addEventListener('input', () => { userSeekAt = Date.now(); video.currentTime = +seekEl.value; showControls(); });
+$('#liveBtn').addEventListener('click', () => { const r = seekRange(); if (r && r.live) { video.currentTime = liveEdge(r); video.play().catch(() => {}); } showControls(); });
+setInterval(() => { if (playerOpen) { updateSeek(); saveProgress(false); } }, 1000);
+video.addEventListener('timeupdate', () => { if (playerOpen) updateSeek(); });
+
+/* ---- izlemeye devam: dizi/film konumu ---- */
+function saveProgress(force) {
+  const ch = ctx[idx];
+  if (!playerOpen || !ch || failed || tsMode || !isFinite(video.duration) || video.duration < 600 || !video.currentTime) return;
+  const now = Date.now();
+  if (!force && now - lastSave < 10000) return;
+  lastSave = now;
+  call('save_progress', ch.id, video.currentTime, video.duration, ctxListId);
+}
+let resumeFor = null;
+video.addEventListener('loadedmetadata', async () => {
+  const ch = ctx[idx], token = playToken;
+  if (!ch || tsMode || !isFinite(video.duration) || video.duration < 600) return;
+  const r = await call('get_progress', ch.id);
+  const p = r && r.progress;
+  if (token !== playToken || !p || p.pos < 15 || p.pos > video.duration - 30) return;
+  video.currentTime = p.pos; resumeFor = ch.id;
+  $('#resumeTxt').textContent = `↩ Kaldığın yerden devam: ${p.label ? p.label + ' · ' : ''}${fmtT(p.pos)}`;
+  $('#resumeNote').hidden = false;
+  clearTimeout(loadedmetadata.t); loadedmetadata.t = setTimeout(() => { $('#resumeNote').hidden = true; }, 8000);
+});
+const loadedmetadata = {};
+$('#restartBtn').addEventListener('click', () => { video.currentTime = 0; $('#resumeNote').hidden = true; });
+
+function closePlayer() {
+  saveProgress(true);
+  playerOpen = false; ++playToken;
+  teardown(); stopTs(); setRadio(false); clearStatus(); hidePin(); $('#resumeNote').hidden = true;
+  clearTimeout(hideTimer); player.classList.remove('controls-on');
+  player.hidden = true; ctx = []; idx = -1;
+  call('get_app_data').then(d => { if (d && d.progress) { S.progress = d.progress; renderAll(); } });
+}
+function step(dir) { if (ctx.length > 1) startAt((idx + dir + ctx.length) % ctx.length); showControls(); }
+function togglePP() {
+  showControls();
+  if (!ctx[idx] || !$('#pinOverlay').hidden) return;
+  if (failed || (!hls && !video.getAttribute('src'))) return startAt(idx);
+  if (!video.paused) return video.pause();
+  const r = seekRange();
+  if (tsMode) {                                       // tamponlu canlı: kaldığın yerden devam; pencere dışına çıktıysa en eskiye
+    if (r && video.currentTime < r.start) video.currentTime = r.start + 1;
+  } else if (Date.now() - pausedAt > 4000 && !isFinite(video.duration)) {   // tamponsuz canlı: güncel noktaya dön
+    if (hls && hls.liveSyncPosition) video.currentTime = hls.liveSyncPosition; else if (!hls) video.load();
+  }
+  video.play().catch(() => {});
+}
+
+video.addEventListener('play', () => { syncPP(); if (player.classList.contains('radio')) radioBg.play().catch(() => {}); });
+video.addEventListener('pause', () => { pausedAt = Date.now(); syncPP(); radioBg.pause(); saveProgress(true); });
+video.addEventListener('waiting', () => { if (playerOpen && !failed) setLoading(''); });
+video.addEventListener('playing', () => {
+  failed = false; clearStatus(); syncPP();
+  if (video.videoWidth === 0 && !player.classList.contains('radio')) setRadio(true, true);
+  else if (player.classList.contains('radio')) radioBg.play().catch(() => {});
+  const ch = ctx[idx], token = playToken;
+  if (rec.persistTc && ch && !ch.transcode) { rec.persistTc = false; ch.transcode = true; call('set_channel_transcode', ch.id, true); updateTcBtn(); }
+  setTimeout(() => {
+    if (token !== playToken || !playerOpen || video.paused || rec.transcoded || !hls || tsMode) return;
+    const lv = hls.levels && hls.levels[hls.currentLevel >= 0 ? hls.currentLevel : 0];
+    if (lv && lv.videoCodec && video.videoWidth === 0) recover(ch, token, 'codec');
+  }, 4000);
+});
+video.addEventListener('error', () => { if (playerOpen && video.getAttribute('src')) recover(ctx[idx], playToken, 'error'); });
+
+$('#backBtn').addEventListener('click', closePlayer);
+$('#prevBtn').addEventListener('click', () => step(-1));
+$('#nextBtn').addEventListener('click', () => step(1));
+$('#ppBtn').addEventListener('click', togglePP);
+$('#tcBtn').addEventListener('click', toggleTranscode);
+$('#favBtn').addEventListener('click', () => { const ch = ctx[idx]; if (ch) toggleFav(ch.id); showControls(); });
+statusEl.addEventListener('click', e => { if (e.target.id === 'retryBtn') startAt(idx); });
+player.addEventListener('pointermove', showControls);
+player.addEventListener('pointerdown', e => { if (!e.target.closest('#pinOverlay')) showControls(); });
+player.addEventListener('dblclick', e => { if (!e.target.closest('button, input, #pinOverlay')) call('toggle_fullscreen'); });
+window.addEventListener('beforeunload', () => saveProgress(true));
+
+/* PIN */
+function showPin() { const o = $('#pinOverlay'); o.hidden = false; $('#pinInput').value = ''; $('#pinError').textContent = ''; setTimeout(() => $('#pinInput').focus(), 30); }
+function hidePin() { $('#pinOverlay').hidden = true; }
+async function verifyPin() {
+  const ok = await call('verify_pin', $('#pinInput').value);
+  if (ok === true) { hidePin(); const ch = ctx[idx]; if (ch) loadStream(ch, playToken); }
+  else { $('#pinError').textContent = '❌ Hatalı PIN'; $('#pinInput').value = ''; $('#pinInput').focus(); }
+}
+$('#pinOk').addEventListener('click', verifyPin);
+$('#pinCancel').addEventListener('click', closePlayer);
+$('#pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') verifyPin(); });
+
+/* Klavye + fare tekeri */
+document.addEventListener('keydown', e => {
+  if (!playerOpen) {
+    if (e.key === 'Escape') { if (!sBack.hidden) closeSettings(); else if (S.view.type !== 'home') goHome(); }
+    return;
+  }
+  if (e.key === 'Escape') return closePlayer();
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.key === ' ') { e.preventDefault(); togglePP(); }
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  showControls();
+});
+let wheelLock = 0;
+window.addEventListener('wheel', e => {
+  if (!playerOpen || !$('#pinOverlay').hidden || Date.now() - wheelLock < 600) return;
+  wheelLock = Date.now(); step(e.deltaY > 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+
+/* ====================== ayarlar ====================== */
+let settingsPin = '';
+const sBack = $('#settingsBackdrop'), sStatus = $('#settingsStatus');
+async function openSettings() {
+  sBack.hidden = false; setStatus(sStatus, '');
+  paintUpdate(await call('get_update_status')); renderListManage();
+}
+function closeSettings() { sBack.hidden = true; settingsPin = ''; $('#gatePin').value = ''; $('#lockGate').hidden = false; $('#lockBody').hidden = true; }
+$('#openSettings').addEventListener('click', openSettings);
+$('#closeSettings').addEventListener('click', closeSettings);
+sBack.addEventListener('mousedown', e => { if (e.target === sBack) closeSettings(); });
+$$('.tab').forEach(t => t.addEventListener('click', () => {
+  $$('.tab').forEach(x => x.classList.toggle('active', x === t));
+  $$('[id^="tab-"]').forEach(el => { el.hidden = el.id !== 'tab-' + t.dataset.tab; });
+  setStatus(sStatus, '');
+}));
+async function unlockSettings() {
+  const pin = $('#gatePin').value;
+  if ((await call('verify_pin', pin)) === true) {
+    settingsPin = pin; $('#lockGate').hidden = true; $('#lockBody').hidden = false; setStatus(sStatus, ''); renderLockList();
+  } else { setStatus(sStatus, '❌ Hatalı PIN', true); $('#gatePin').value = ''; }
+}
+$('#gateBtn').addEventListener('click', unlockSettings);
+$('#gatePin').addEventListener('keydown', e => { if (e.key === 'Enter') unlockSettings(); });
+function renderLockList() {
+  const q = $('#lockSearch').value.trim().toLocaleLowerCase('tr');
+  const all = [...S.byId.values()].filter(c => !q || c.name.toLocaleLowerCase('tr').includes(q) || c.category.toLocaleLowerCase('tr').includes(q));
+  const shown = all.slice(0, 200);
+  $('#lockList').innerHTML = shown.map(c => {
+    const on = S.locked.has(c.id);
+    return `<div class="lock-row"><span>${on ? '🔒 ' : ''}${esc(c.name)} <small style="color:var(--muted)">(${esc(c.category)})</small></span>
+      <button class="btn ${on ? 'on' : ''}" data-lock="${esc(c.id)}">${on ? 'Kilidi kaldır' : 'Kilitle'}</button></div>`;
+  }).join('') + (all.length > shown.length ? `<div class="status">… ${all.length - shown.length} kanal daha. Aramayı daraltın.</div>` : '')
+    || '<div class="status">Eşleşen kanal yok.</div>';
+}
+$('#lockSearch').addEventListener('input', renderLockList);
+$('#lockList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-lock]'); if (!b) return;
+  const r = await call('toggle_channel_lock', b.dataset.lock, settingsPin);
+  if (!r.success) return setStatus(sStatus, '❌ ' + r.error, true);
+  S.locked = new Set(r.locked); renderLockList(); renderAll();
+});
+$('#newPinBtn').addEventListener('click', async () => {
+  const r = await call('set_parental_pin', $('#newPin').value, settingsPin);
+  if (r.success) { settingsPin = $('#newPin').value; $('#newPin').value = ''; setStatus(sStatus, '✅ PIN güncellendi'); }
+  else setStatus(sStatus, '❌ ' + r.error, true);
+});
+$('#updApp').addEventListener('click', async () => {
+  setStatus(sStatus, 'Kontrol ediliyor…');
+  const r = await call('check_app_update'); setStatus(sStatus, r.message || ('❌ ' + r.error), !r.success);
+});
+
+function applySettingsUi() {
+  const s = S.settings;
+  $('#optAutoHeal').checked = !!s.auto_heal; $('#optDefSources').checked = !!s.use_default_sources; $('#optAutoTc').checked = !!s.auto_transcode;
+  $('#optAutoUpdate').checked = !!s.auto_update; $('#optTimeshift').checked = !!s.timeshift;
+  if (document.activeElement !== $('#srcText')) $('#srcText').value = (s.repair_sources || []).join('\n');
+  $('#ffStatus').textContent = s.ffmpeg ? '✅ ffmpeg hazır: dönüştürme ve durdur-izle kullanılabilir.'
+    : '⚠ ffmpeg bulunamadı. Baslat_TurkIPTV_Desktop.bat\'ı yeniden çalıştırın (imageio-ffmpeg kurar) ya da ffmpeg.exe\'yi uygulamanın bin klasörüne koyun. ffmpeg olmadan durdur-izle de çalışmaz.';
+  const chips = a => (a || []).map(x => `<span>${esc(x)}</span>`).join('');
+  $('#codecVideo').innerHTML = chips(s.codecs && s.codecs.video); $('#codecAudio').innerHTML = chips(s.codecs && s.codecs.audio);
+}
+[['optAutoHeal', 'auto_heal'], ['optDefSources', 'use_default_sources'], ['optAutoTc', 'auto_transcode'], ['optAutoUpdate', 'auto_update'], ['optTimeshift', 'timeshift']].forEach(([id, name]) =>
+  $('#' + id).addEventListener('change', async e => { S.settings[name] = e.target.checked; await call('set_option', name, e.target.checked); }));
+$('#saveSrc').addEventListener('click', async () => {
+  const r = await call('set_repair_sources', $('#srcText').value);
+  if (r.success) { S.settings.repair_sources = r.sources; applySettingsUi(); setStatus(sStatus, `✅ ${r.sources.length} ek kaynak kaydedildi`); }
+  else setStatus(sStatus, '❌ ' + r.error, true);
+});
+
+let repairTimer = null;
+function paintRepair(s) {
+  const pct = s.total ? Math.round(100 * s.done / s.total) : 0;
+  let msg = '';
+  if (s.running) msg = `Kontrol ediliyor… ${s.done}/${s.total} · ${s.healed} onarıldı`;
+  else if (s.total) msg = `${s.cancelled ? '⏹ Durduruldu' : '✅ Bitti'}: ${s.ok} sağlam, ${s.healed} onarıldı, ${s.failed} için alternatif bulunamadı, ${s.unknown} belirsiz`
+    + (s.errors && s.errors.length ? ` · ⚠ erişilemeyen kaynak: ${s.errors.join('; ')}` : '');
+  [['#repairBar', '#repairMsg', '#stopRepairBtn'], ['#repairBar2', '#repairMsg2', '#stopRepairBtn2']].forEach(([bar, m, stop]) => {
+    $(bar).hidden = !s.running; $(bar + ' i').style.width = pct + '%'; $(stop).hidden = !s.running; setStatus($(m), msg);
+  });
+  $('#checkListBtn').disabled = $('#repairAll').disabled = !!s.running;
+  const shown = (s.log || []).filter(l => l.status !== 'ok').slice(-8).reverse();
+  $('#repairLog').innerHTML = shown.map(l => `<div class="${esc(l.status)}">${l.status === 'healed' ? '🔧' : l.status === 'failed' ? '✖' : '?'} ${esc(l.name)} — ${esc(l.detail)}</div>`).join('');
+}
+function pollRepair() {
+  clearTimeout(repairTimer);
+  repairTimer = setTimeout(async () => {
+    const s = await call('get_repair_status'); paintRepair(s);
+    if (s.running) pollRepair(); else await reload();
+  }, 700);
+}
+async function startRepair(scope) {
+  const r = await call('start_repair', scope, S.view.id);
+  if (!r.success) { setStatus($('#repairMsg'), '❌ ' + r.error, true); setStatus($('#repairMsg2'), '❌ ' + r.error, true); return; }
+  paintRepair({ running: true, total: 1, done: 0, healed: 0, log: [], errors: [] }); pollRepair();
+}
+$('#checkListBtn').addEventListener('click', () => startRepair('list'));
+$('#repairAll').addEventListener('click', () => startRepair('all'));
+['#stopRepairBtn', '#stopRepairBtn2'].forEach(id => $(id).addEventListener('click', () => call('cancel_repair')));
+
+/* ====================== açılış ====================== */
+const splash = $('#splash'), splashVideo = $('#splashVideo');
+function hideSplash() {
+  if (splash.dataset.done) return; splash.dataset.done = '1';
+  splash.style.opacity = '0'; splashVideo.pause();
+  setTimeout(() => { splash.hidden = true; }, 650);
+}
+$('#skipBtn').addEventListener('click', hideSplash);
+splashVideo.addEventListener('ended', hideSplash);
+splashVideo.addEventListener('error', () => setTimeout(hideSplash, 800));
+splashVideo.play().catch(() => setTimeout(hideSplash, 1500));
+setTimeout(hideSplash, 15000);
+
+/* ====================== başlat ====================== */
+let started = false;
+async function init() {
+  if (started) return; started = true; syncPP();
+  await reload();
+  const s = await call('get_repair_status');
+  if (s && s.running) { paintRepair(s); pollRepair(); }
+}
+window.addEventListener('pywebviewready', init);
+if (window.pywebview && window.pywebview.api) init();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
